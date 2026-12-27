@@ -105,6 +105,12 @@ module.exports = {
       // site's address on port 8026).
       journalPath: process.env.JOURNAL_PATH || 'testjournal',
       mailUrl: process.env.MAIL_URL || null,
+      // The wait lengths of webship-js's waitBudget(), in milliseconds: lookup, step (an assertion; the journal's
+      // pages are slow, so 15 s) and page (a page that does a lot). WEBSHIP_WAIT_<KIND> changes one.
+      timeouts: { lookup: 5000, step: 15000, page: 30000 },
+      // The pack's own lengths (milliseconds), past webship-js's 45 s step timeout: long, a step that does a whole
+      // flow (a login, a submission, a decision); mail, a mail to reach the mail catcher. OJS_WAIT_<NAME> wins.
+      ojs: { waits: { long: 120000, mail: 60000 } },
       minWaitTime: {
         page: 3000,
         before_scenario: 0,

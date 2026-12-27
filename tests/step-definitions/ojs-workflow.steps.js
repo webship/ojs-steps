@@ -30,7 +30,11 @@ const {
   notices,
   richTextBody,
   mailsTo,
+  long,
+  pageBudget,
+  mailBudget,
 } = require('./ojs-helpers');
+const { OWN_LENGTH, smartSettle, waitBudget } = require('webship-js/tests/step-definitions/webship');
 
 const DASHBOARDS = ['editorial', 'mySubmissions', 'reviewAssignments'];
 
@@ -159,7 +163,7 @@ Then(/^the dashboard should( not)* offer the "([^"]*)" list(?: with (\d+) items?
  */
 Then(/^the list should( not)* hold the submission "([^"]*)"$/, async function (notCase, title) {
   const rows = await eventually(this, () => listRows(this), (all) => Array.isArray(all) && (notCase || all.some((r) => r.includes(title))),
-    (all) => friendly({ message: `Expected the list to hold "${title}", but it holds ${listed(Array.isArray(all) ? all : [])} (${this.page.url()}).`, hint: 'Choose the list first (When I open the "..." list of the dashboard).' }), notCase ? 2000 : undefined);
+    (all) => friendly({ message: `Expected the list to hold "${title}", but it holds ${listed(Array.isArray(all) ? all : [])} (${this.page.url()}).`, hint: 'Choose the list first (When I open the "..." list of the dashboard).' }), notCase ? waitBudget(this, 'lookup') : undefined);
   if (notCase && rows.some((r) => r.includes(title))) throw friendly({ message: `Expected the list not to hold "${title}", but it does (${this.page.url()}).`, hint: 'A submission leaves a list when its stage changes or it is removed.' });
 });
 
@@ -178,7 +182,7 @@ Then(/^the list should( not)* hold the submission "([^"]*)"$/, async function (n
  * Example #4: When I start a new submission titled "Webship test: A Second Look" in the "Articles" section
  * Example #5: Given I start a new submission titled "Webship test: Draft" in the "Reviews" section
  */
-When(/^(I |we )*start a new submission titled "([^"]*)" in the "([^"]*)" section$/, { timeout: 120000 }, async function (pronounCase, title, section) {
+When(/^(I |we )*start a new submission titled "([^"]*)" in the "([^"]*)" section$/, OWN_LENGTH, long(async function (pronounCase, title, section) {
   const page = this.page;
   await open(this, journalUrl(this, 'submission'));
   if (/login/.test(page.url())) throw friendly({ message: 'The submission form asks for a login.', hint: 'Log in first (I am a logged in user with the "author" user).' });
@@ -194,7 +198,7 @@ When(/^(I |we )*start a new submission titled "([^"]*)" in the "([^"]*)" section
   await page.getByLabel(/I agree to have my data collected/i).check();
   await Promise.all([page.waitForURL(/submission\?id=\d+/, { timeout: budget(this) }), page.getByRole('button', { name: 'Begin Submission' }).click()]);
   await page.locator('.submissionWizard__footer').waitFor({ timeout: budget(this) });
-});
+}));
 
 /**
  * Press the start form's "Begin Submission" with nothing filled in: the form
@@ -305,7 +309,7 @@ Then(/^the submission should be at the "([^"]*)" step$/, async function (step) {
  * Example #4: When I upload the file "fixtures/manuscript.pdf" as "Article Text"
  * Example #5: And I upload the file "tests/fixtures/manuscript.pdf" as "Article Text"
  */
-When(/^(I |we )*upload the file "([^"]*)" as "([^"]*)"$/, { timeout: 90000 }, async function (pronounCase, file, kind) {
+When(/^(I |we )*upload the file "([^"]*)" as "([^"]*)"$/, OWN_LENGTH, long(async function (pronounCase, file, kind) {
   const page = this.page;
   const full = path.resolve(process.cwd(), file);
   if (!fs.existsSync(full)) throw friendly({ message: `No file "${file}" (${full}).`, hint: 'The path is relative to the folder cucumber-js runs in. The pack ships tests/fixtures/manuscript.pdf.' });
@@ -327,7 +331,7 @@ When(/^(I |we )*upload the file "([^"]*)" as "([^"]*)"$/, { timeout: 90000 }, as
     await topDialog(this).getByRole('button', { name: 'Save' }).click();
   }
   await item.locator('.pkpBadge').filter({ hasText: kind }).waitFor({ timeout: budget(this) });
-});
+}));
 
 /**
  * Assert that the files of the submission (the wizard's "Upload Files" step
@@ -356,7 +360,7 @@ Then(/^the submission files should list "([^"]*)" as "([^"]*)"$/, async function
  * Example #4: Then I submit the submission
  * Example #5: Given I submit the submission
  */
-When(/^(I |we )*submit the submission$/, { timeout: 90000 }, async function (pronounCase) {
+When(/^(I |we )*submit the submission$/, OWN_LENGTH, long(async function (pronounCase) {
   const page = this.page;
   await page.locator('.submissionWizard__footer').getByRole('button', { name: 'Submit' }).click({ timeout: budget(this) });
   const dialog = topDialog(this);
@@ -365,8 +369,8 @@ When(/^(I |we )*submit the submission$/, { timeout: 90000 }, async function (pro
     throw friendly({ message: `The wizard did not ask to confirm the submission. Problems on the page: ${listed(errors)}.`, hint: 'The review page lists what is missing (a file, an abstract); fix it before submitting.' });
   });
   await dialog.getByRole('button', { name: 'Submit' }).click();
-  await page.getByRole('heading', { name: 'Submission complete' }).waitFor({ timeout: budget(this) * 2 });
-});
+  await page.getByRole('heading', { name: 'Submission complete' }).waitFor({ timeout: pageBudget(this) });
+}));
 
 /**
  * Assert that the submission was submitted: the "Submission complete" page.
@@ -396,9 +400,9 @@ Then(/^the submission should be complete$/, async function () {
  * Example #4: When I open the submission "Role-Based Access in Editorial Systems" from the "Published" list
  * Example #5: And I open the submission "Webship test: A Study of Waiting" from the "My Assignments as Reviewer" list
  */
-When(/^(I |we )*open the submission "([^"]*)" from the (?:"([^"]*)" list|dashboard)$/, { timeout: 90000 }, async function (pronounCase, title, view) {
+When(/^(I |we )*open the submission "([^"]*)" from the (?:"([^"]*)" list|dashboard)$/, OWN_LENGTH, long(async function (pronounCase, title, view) {
   await openSubmission(this, title, view);
-});
+}));
 
 /**
  * Assert the stage of the submission open in the workflow dialog.
@@ -451,7 +455,7 @@ Then(/^(I |we )*should( not)* be offered the decisions "([^"]*)"$/, async functi
  * Example #4: When I record the decision "Accept and Skip Review"
  * Example #5: And I record the decision "Send for Review"
  */
-When(/^(I |we )*record the decision "([^"]*)"$/, { timeout: 120000 }, async function (pronounCase, decision) {
+When(/^(I |we )*record the decision "([^"]*)"$/, OWN_LENGTH, long(async function (pronounCase, decision) {
   const page = this.page;
   const dialog = dialogs(this).first();
   const button = dialog.getByRole('button', { name: decision, exact: true });
@@ -476,28 +480,26 @@ When(/^(I |we )*record the decision "([^"]*)"$/, { timeout: 120000 }, async func
   }
   await page.waitForFunction(() => ![...document.querySelectorAll('.composer__loadingTemplateMask')].some((el) => el.offsetParent), null, { timeout: budget(this) }).catch(() => {});
   // The button records the decision through the site's API; a click while the step's page is still settling is lost,
-  // so the step clicks again when no request went out.
+  // so the page settles first (webship-js's smartSettle, within the lookup length), then one click.
   const record = page.getByRole('button', { name: 'Record Decision' });
-  let answer = null;
-  for (let attempt = 0; attempt < 3 && !answer; attempt += 1) {
-    const sent = page.waitForResponse((r) => /\/decisions$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST', { timeout: 5000 }).catch(() => null);
-    await record.click({ timeout: budget(this) });
-    answer = await sent;
-  }
+  await smartSettle(page, waitBudget(this, 'lookup'));
+  const sent = page.waitForResponse((r) => /\/decisions$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST', { timeout: budget(this) }).catch(() => null);
+  await record.click({ timeout: budget(this) });
+  const answer = await sent;
   if (!answer || !answer.ok()) {
     let detail = '';
     try { detail = answer ? clean(await answer.text()).slice(0, 300) : ''; } catch (e) { /* no body */ }
     throw friendly({ message: `The decision "${decision}" was ${answer ? `refused (${answer.status()}): ${detail}` : 'not sent'} (${page.url()}).`, hint: 'The decision\'s pages must be filled in as the site asks (the mails and the files); try it in the browser.' });
   }
   const done = topDialog(this);
-  await done.getByRole('link', { name: 'View Submission' }).or(done.getByRole('button', { name: 'View Submission' })).waitFor({ timeout: budget(this) * 2 }).catch(async () => {
+  await done.getByRole('link', { name: 'View Submission' }).or(done.getByRole('button', { name: 'View Submission' })).waitFor({ timeout: pageBudget(this) }).catch(async () => {
     throw friendly({ message: `The decision "${decision}" was not confirmed. The page shows: ${await dialogText(this)} (${page.url()}).`, hint: 'A decision needs the mails of its pages to be ready; check the site\'s log.' });
   });
   this.__ojsDecision = clean(await done.innerText());
   await done.getByRole('link', { name: 'View Submission' }).or(done.getByRole('button', { name: 'View Submission' })).click();
   await page.waitForURL(/workflowSubmissionId=\d+/, { timeout: budget(this) }).catch(() => {});
   await dialogs(this).first().waitFor({ timeout: budget(this) }).catch(() => {});
-});
+}));
 
 /**
  * Assert the confirmation of the last decision recorded.
@@ -525,7 +527,7 @@ Then(/^the decision should be recorded with "([^"]*)"$/, async function (expecte
  * Example #4: Then I assign "Rae Reviewer" as a reviewer
  * Example #5: Given I assign "Rae Reviewer" as a reviewer
  */
-When(/^(I |we )*assign "([^"]*)" as a reviewer$/, { timeout: 120000 }, async function (pronounCase, name) {
+When(/^(I |we )*assign "([^"]*)" as a reviewer$/, OWN_LENGTH, long(async function (pronounCase, name) {
   const page = this.page;
   const workflow = dialogs(this).first();
   const add = workflow.getByRole('button', { name: 'Add Reviewer' });
@@ -540,8 +542,8 @@ When(/^(I |we )*assign "([^"]*)" as a reviewer$/, { timeout: 120000 }, async fun
   await select.click();
   await topDialog(this).getByRole('button', { name: 'Add Reviewer' }).click({ timeout: budget(this) });
   await eventually(this, () => notices(this), (all) => Array.isArray(all) && all.some((n) => n.includes(`${name} was assigned to review`)),
-    (all) => friendly({ message: `"${name}" was not assigned. Notices: ${listed(Array.isArray(all) ? all : [])}.`, hint: 'Check the request form of the reviewer (its dates) in the browser.' }), budget(this) * 2);
-});
+    (all) => friendly({ message: `"${name}" was not assigned. Notices: ${listed(Array.isArray(all) ? all : [])}.`, hint: 'Check the request form of the reviewer (its dates) in the browser.' }), pageBudget(this));
+}));
 
 /**
  * Assert that the reviewers of the submission open in its review stage list a
@@ -578,7 +580,7 @@ Then(/^the reviewers should( not)* list "([^"]*)"(?: with "([^"]*)")*$/, async f
  * Example #4: Then I open the review request for "Webship test: A Study of Waiting"
  * Example #5: Given I open the review request for "Webship test: A Study of Waiting"
  */
-When(/^(I |we )*open the review request for "([^"]*)"$/, { timeout: 90000 }, async function (pronounCase, title) {
+When(/^(I |we )*open the review request for "([^"]*)"$/, OWN_LENGTH, long(async function (pronounCase, title) {
   const page = this.page;
   await openDashboard(this);
   const row = page.locator('table tbody tr').filter({ hasText: title }).first();
@@ -587,7 +589,7 @@ When(/^(I |we )*open the review request for "([^"]*)"$/, { timeout: 90000 }, asy
   });
   await Promise.all([page.waitForURL(/\/reviewer\/submission\/\d+/, { timeout: budget(this) }), row.getByRole('button').last().click()]);
   await page.getByRole('heading', { name: `Review: ${title}` }).waitFor({ timeout: budget(this) });
-});
+}));
 
 /**
  * Accept the review request open on the page: the privacy statement, "Accept
@@ -600,7 +602,7 @@ When(/^(I |we )*open the review request for "([^"]*)"$/, { timeout: 90000 }, asy
  * Example #4: Then I accept the review request
  * Example #5: Given I accept the review request
  */
-When(/^(I |we )*accept the review request$/, { timeout: 90000 }, async function (pronounCase) {
+When(/^(I |we )*accept the review request$/, OWN_LENGTH, long(async function (pronounCase) {
   const page = this.page;
   const accept = page.getByRole('button', { name: 'Accept Review, Continue to Step #2' });
   await accept.waitFor({ timeout: budget(this) }).catch(() => { throw friendly({ message: `No review request to accept on ${page.url()}.`, hint: 'Open the request first (When I open the review request for "...").' }); });
@@ -611,7 +613,7 @@ When(/^(I |we )*accept the review request$/, { timeout: 90000 }, async function 
   await next.waitFor({ timeout: budget(this) });
   await next.click();
   await page.getByRole('button', { name: 'Submit Review' }).waitFor({ timeout: budget(this) });
-});
+}));
 
 /**
  * Write the review on the review form, choose a recommendation, submit it and
@@ -623,7 +625,7 @@ When(/^(I |we )*accept the review request$/, { timeout: 90000 }, async function 
  * Example #4: When I submit the review "Made-up comments." with the recommendation "See Comments"
  * Example #5: And I submit the review "Made-up comments." with the recommendation "Accept Submission"
  */
-When(/^(I |we )*submit the review "([^"]*)" with the recommendation "([^"]*)"$/, { timeout: 90000 }, async function (pronounCase, comments, recommendation) {
+When(/^(I |we )*submit the review "([^"]*)" with the recommendation "([^"]*)"$/, OWN_LENGTH, long(async function (pronounCase, comments, recommendation) {
   const page = this.page;
   const body = await richTextBody(this, 'comments');
   await body.click();
@@ -634,8 +636,8 @@ When(/^(I |we )*submit the review "([^"]*)" with the recommendation "([^"]*)"$/,
   await select.selectOption({ label: recommendation });
   await page.getByRole('button', { name: 'Submit Review' }).click();
   await page.getByRole('button', { name: 'OK' }).click({ timeout: budget(this) });
-  await page.getByRole('heading', { name: 'Review Submitted' }).waitFor({ timeout: budget(this) * 2 });
-});
+  await page.getByRole('heading', { name: 'Review Submitted' }).waitFor({ timeout: pageBudget(this) });
+}));
 
 /**
  * Assert that the review was submitted: the reviewer's page says "Review
@@ -739,14 +741,14 @@ Given(/^there (is|should be) no submission titled "([^"]*)"$/, async function (m
  * Example #4: Then a mail "Your submission has been sent for review" should reach "author"
  * Example #5: And a mail "Invitation to review" should reach "reviewer"
  */
-Then(/^a mail "([^"]*)" should reach "([^"]*)"$/, { timeout: 90000 }, async function (subject, who) {
+Then(/^a mail "([^"]*)" should reach "([^"]*)"$/, OWN_LENGTH, long(async function (subject, who) {
   const users = (this.parameters && this.parameters.users) || {};
   const address = users[who] ? users[who].email : who;
   const since = this.__ojsScenarioStart || 0;
   const seen = await eventually(this, () => mailsTo(this, address, subject), (all) => Array.isArray(all) && all.some((m) => m.created >= since - 5000),
-    (all) => friendly({ message: `No mail "${subject}" reached ${address} in this scenario${Array.isArray(all) && all.length ? ` (${all.length} older one(s))` : ''}.`, hint: 'Mail goes to the mail catcher of the site (worldParameters.mailUrl, by default the site on port 8026); it leaves through the job queue, which runs with the site\'s requests.' }), 60000);
+    (all) => friendly({ message: `No mail "${subject}" reached ${address} in this scenario${Array.isArray(all) && all.length ? ` (${all.length} older one(s))` : ''}.`, hint: 'Mail goes to the mail catcher of the site (worldParameters.mailUrl, by default the site on port 8026); it leaves through the job queue, which runs with the site\'s requests.' }), mailBudget(this));
   return seen;
-});
+}));
 
 /** Note the start of each scenario, for the mail steps. */
 Before(function () {

@@ -18,11 +18,54 @@
 // Everything builds on webship-js's own helpers (`gotoUrl`, `friendly`) so the
 // steps fail the way the core webship-js steps do.
 
-const { friendly } = require('webship-js/tests/step-definitions/webship');
+const { friendly, waitBudget, readUntil, gotoUrl, withinTimeLimit } = require('webship-js/tests/step-definitions/webship');
 
-/** The per-assertion wait budget: `minWaitTime.page` from cucumber.js, at least 15 seconds. */
+/**
+ * The per-assertion wait budget: webship-js's step length, `waitBudget(world, 'step')` (WEBSHIP_WAIT_STEP, then
+ * worldParameters.timeouts.step of cucumber.js: 15 seconds there), kept below webship-js's step timeout.
+ */
 function budget(world) {
-  return Math.max((world && world.minWaitTime && world.minWaitTime.page) || 0, 15000);
+  return waitBudget(world, 'step');
+}
+
+/** The longer wait of a page that does a lot (a submission completed, a review sent): webship-js's page length. */
+function pageBudget(world) {
+  return waitBudget(world, 'page');
+}
+
+/**
+ * How long a step that does a whole flow may take (a login, a submission, a decision, a mail), past webship-js's 45 s
+ * step timeout: OJS_WAIT_LONG, then worldParameters.ojs.waits.long of cucumber.js (ms), else the page length.
+ */
+function longBudget(world) {
+  return packWait(world, 'long');
+}
+
+/** How long a mail may take to reach the mail catcher (it leaves through the job queue): OJS_WAIT_MAIL, then
+ * worldParameters.ojs.waits.mail (ms), else the page length. Keep it below `long`. */
+function mailBudget(world) {
+  return packWait(world, 'mail');
+}
+
+/** A length of the pack's own: OJS_WAIT_<NAME>, then worldParameters.ojs.waits.<name> (ms), else the page length. */
+function packWait(world, name) {
+  const fromEnv = Number(process.env[`OJS_WAIT_${name.toUpperCase()}`]);
+  const params = world && world.parameters && world.parameters.ojs;
+  const fromConfig = Number(params && params.waits && params.waits[name]);
+  return fromEnv > 0 ? fromEnv : fromConfig > 0 ? fromConfig : pageBudget(world);
+}
+
+/**
+ * A step that does a whole flow: defined with webship-js's OWN_LENGTH (no cucumber time limit of its own) and bounded
+ * by withinTimeLimit to longBudget(), so a site that stopped answering ends it with a plain failure. The wrapper keeps
+ * the step function's arity, which cucumber checks against the step's parameters.
+ */
+function long(fn) {
+  const wrapped = function (...args) {
+    return withinTimeLimit(longBudget(this), 'The step', () => fn.apply(this, args));
+  };
+  Object.defineProperty(wrapped, 'length', { value: fn.length });
+  return wrapped;
 }
 
 /** Escape a literal string for use in a RegExp. */
@@ -62,28 +105,15 @@ function journalUrl(world, page, { site = false } = {}) {
 }
 
 /**
- * Open an address and wait for the page to load; returns the answer of the
- * page (its status). A network change on the machine (a container starting
- * next door) aborts the load once: it is loaded again.
+ * Open an address with webship-js's gotoUrl (friendly errors for a refused connection or an unknown host; one more
+ * load when the machine's network changed) and wait for the page to load. Returns the answer of the page's document
+ * as webship-js records it (`{ status() }`), or null.
  */
 async function open(world, url) {
-  let response = null;
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      response = await world.page.goto(url, { waitUntil: 'domcontentloaded', timeout: budget(world) * 2 });
-      break;
-    } catch (err) {
-      if (attempt > 0 || !/ERR_NETWORK_CHANGED|ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET/.test(String(err && err.message))) {
-        if (/ERR_CONNECTION_REFUSED/.test(String(err && err.message))) {
-          throw friendly({ message: `Could not reach "${url}".`, hint: 'Is the site running (ddev start in its folder)? Check LAUNCH_URL.' });
-        }
-        throw err;
-      }
-      await world.page.waitForTimeout(1000);
-    }
-  }
+  await gotoUrl(world.page, url);
   await world.page.waitForLoadState('load', { timeout: budget(world) }).catch(() => {});
-  return response;
+  const status = world._lastResponseStatus;
+  return status ? { status: () => status } : null;
 }
 
 /**
@@ -91,18 +121,19 @@ async function open(world, url) {
  * `explain(lastValue)` (a friendly error) when the budget runs out.
  */
 async function eventually(world, read, check, explain, timeout) {
-  const deadline = Date.now() + (timeout || budget(world));
   let value;
-  for (;;) {
+  const reading = async () => {
     try {
       value = await read();
-      if (check(value)) return value;
     } catch (e) {
       value = { error: e };
     }
-    if (Date.now() > deadline) throw explain(value);
-    await world.page.waitForTimeout(150);
-  }
+    return value;
+  };
+  // webship-js's readUntil reads again until the check holds, bounded by the step's time limit.
+  await readUntil(world, reading, (v) => check(v), timeout || budget(world));
+  if (check(value)) return value;
+  throw explain(value);
 }
 
 // ---------------------------------------------------------------------------
@@ -308,6 +339,10 @@ async function mailsTo(world, address, subject) {
 
 module.exports = {
   budget,
+  pageBudget,
+  longBudget,
+  mailBudget,
+  long,
   escapeRegExp,
   clean,
   listed,
