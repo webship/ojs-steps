@@ -24,7 +24,9 @@ const {
   submitLogin,
   forgetSession,
   logInAs,
+  long,
 } = require('./ojs-helpers');
+const { OWN_LENGTH } = require('webship-js/tests/step-definitions/webship');
 
 /**
  * Log in as an account of the users registry (`worldParameters.users` in
@@ -38,9 +40,9 @@ const {
  * Example #4: And I am a logged in user with the "manager" user
  * Example #5: Given I am a logged in user with the "administrator" user
  */
-Given(/^(I am |we are )*a logged in user with( the)* "([^"]*)"( user)*$/, { timeout: 120000 }, async function (pronounCase, theCase, handle, userCase) {
+Given(/^(I am |we are )*a logged in user with( the)* "([^"]*)"( user)*$/, OWN_LENGTH, long(async function (pronounCase, theCase, handle, userCase) {
   await logInAs(this, handle);
-});
+}));
 
 /**
  * Log in through the login form as an account of the users registry, as a
@@ -53,9 +55,9 @@ Given(/^(I am |we are )*a logged in user with( the)* "([^"]*)"( user)*$/, { time
  * Example #4: When I log in as "manager" with the login form
  * Example #5: Given I log in as "administrator" with the login form
  */
-When(/^(I |we )*log in as "([^"]*)" with the login form$/, { timeout: 120000 }, async function (pronounCase, handle) {
+When(/^(I |we )*log in as "([^"]*)" with the login form$/, OWN_LENGTH, long(async function (pronounCase, handle) {
   await logInAs(this, handle, { form: true });
-});
+}));
 
 /**
  * Log in through the login form as an account of the users registry, with its
@@ -68,14 +70,14 @@ When(/^(I |we )*log in as "([^"]*)" with the login form$/, { timeout: 120000 }, 
  * Example #4: When I log in as "manager" with its email address
  * Example #5: Given I log in as "administrator" with its email address
  */
-When(/^(I |we )*log in as "([^"]*)" with its email address$/, { timeout: 120000 }, async function (pronounCase, handle) {
+When(/^(I |we )*log in as "([^"]*)" with its email address$/, OWN_LENGTH, long(async function (pronounCase, handle) {
   const user = resolveUser(this, handle);
   if (!user.email) throw friendly({ message: `The user "${handle}" has no email address in the users registry.`, hint: `Set worldParameters.users.${handle}.email in cucumber.js.` });
   await this.page.context().clearCookies();
   await forgetSession(this);
   const refusal = await submitLogin(this, { username: user.email, password: user.password });
   if (refusal) throw friendly({ message: `The login form refused "${handle}" by its email address (${user.email}): ${refusal}`, hint: 'Check the email address and the password of the account in worldParameters.users.' });
-});
+}));
 
 /**
  * Send the login form with a user name (or an email address) and a password.
@@ -88,11 +90,11 @@ When(/^(I |we )*log in as "([^"]*)" with its email address$/, { timeout: 120000 
  * Example #4: When I log in with the username "reviewer" and the password "wrong"
  * Example #5: When we log in with the username "no-such-account" and the password "Nothing-at-all-1!"
  */
-When(/^(I |we )*log in with the username "([^"]*)" and the password "([^"]*)"$/, { timeout: 120000 }, async function (pronounCase, username, password) {
+When(/^(I |we )*log in with the username "([^"]*)" and the password "([^"]*)"$/, OWN_LENGTH, long(async function (pronounCase, username, password) {
   await this.page.context().clearCookies();
   await forgetSession(this);
   await submitLogin(this, { username, password });
-});
+}));
 
 /**
  * Assert the refusal the login page shows after a login it did not take.

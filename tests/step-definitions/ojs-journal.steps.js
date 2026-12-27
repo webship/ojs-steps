@@ -9,7 +9,7 @@
 // feature never creates an account.
 
 const { When, Then } = require('@cucumber/cucumber');
-const { friendly } = require('webship-js/tests/step-definitions/webship');
+const { friendly, waitBudget } = require('webship-js/tests/step-definitions/webship');
 const { budget, clean, listed, escapeRegExp, journalUrl, open, eventually } = require('./ojs-helpers');
 
 /** The titles of the articles a page lists (an issue's table of contents, the search results). */
@@ -288,7 +288,7 @@ When(/^(I |we )*send the registration form$/, async function (pronounCase) {
   const form = page.locator('form#register');
   await form.waitFor({ state: 'visible', timeout: budget(this) });
   this.__ojsRegisterFrom = page.url();
-  const sent = page.waitForNavigation({ timeout: 4000 }).then(() => true).catch(() => false);
+  const sent = page.waitForNavigation({ timeout: waitBudget(this, 'lookup') }).then(() => true).catch(() => false);
   await form.getByRole('button', { name: 'Register' }).click();
   this.__ojsRegisterSent = await sent;
   await page.waitForLoadState('load').catch(() => {});

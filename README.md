@@ -129,9 +129,15 @@ worldParameters: {
   },
   // The mail catcher (the default is the site's address on port 8026, DDEV's).
   mailUrl: process.env.MAIL_URL || null,
+  // How long the steps wait, in ms: webship-js's waitBudget lengths (WEBSHIP_WAIT_<KIND> wins), and the pack's own
+  // for a step that does a whole flow and for a mail (OJS_WAIT_LONG, OJS_WAIT_MAIL win).
+  timeouts: { lookup: 5000, step: 15000, page: 30000 },
+  ojs: { waits: { long: 120000, mail: 60000 } },
   // … webship-js's own parameters (minWaitTime, screenshot …)
 },
 ```
+
+The pack needs webship-js 2.0.23 or later: its waits are webship-js's `waitBudget`, `readUntil`, `gotoUrl`, `smartSettle`, `OWN_LENGTH` and `withinTimeLimit`.
 
 This repository's own [`cucumber.js`](cucumber.js) is a whole example.
 
