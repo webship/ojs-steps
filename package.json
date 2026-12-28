@@ -1,6 +1,6 @@
 {
   "name": "@webship-js/ojs-steps",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Cucumber step definitions for the open-source journal publishing system, a pack for webship-js (Playwright and Cucumber): the login form and its refusals, role-based access, the public journal (current issue, archives, an article, search), registration refusals, the submission wizard (start, details, file upload, submit), the editorial workflow (send to review, assign a reviewer, the decision) and the reviewer's side (accept the request, submit a review), with the mails that reach the mail catcher. What a scenario makes is removed at its end.",
   "main": "tests/step-definitions/ojs-helpers.js",
   "files": [
@@ -63,11 +63,11 @@
     "node": ">= 24.0"
   },
   "peerDependencies": {
-    "webship-js": "^2.0.23"
+    "webship-js": "^2.0.25"
   },
   "devDependencies": {
     "tsx": "^4.23.0",
-    "webship-js": "^2.0.23"
+    "webship-js": "^2.0.25"
   },
   "overrides": {
     "@cucumber/cucumber": "^12"

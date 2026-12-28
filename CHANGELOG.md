@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.1 (2026-12-28)
+
+- Smart waits from webship-js in place of waitForTimeout and a deadline loop (#4).
+- Needs webship-js ^2.0.25.
+
 ## 2.0.0 (2026-12-19)
 
 - First release: step definitions for journals made with Open Journal Systems 3.5: the session, roles and access, the
